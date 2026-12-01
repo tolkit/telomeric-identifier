@@ -55,27 +55,22 @@ pub fn search(matches: &clap::ArgMatches, sc: SubCommand) -> Result<()> {
     // count the windows of each sequence as it is read
     let forward = telomeric_repeat.to_uppercase();
     let reverse = utils::reverse_complement(&forward).to_uppercase();
-    input::window_batches(
-        reader,
-        input_fasta,
-        window_size,
-        |id, offset, bases, last| {
-            write_window_counts(
-                &mut search_file,
-                id,
-                offset,
-                bases,
-                &forward,
-                &reverse,
-                window_size,
-                extension,
-            )?;
-            if last {
-                eprintln!("[+]\tChromosome {id} processed");
-            }
-            Ok(())
-        },
-    )?;
+    input::window_batches(reader, window_size, |id, offset, bases, last| {
+        write_window_counts(
+            &mut search_file,
+            id,
+            offset,
+            bases,
+            &forward,
+            &reverse,
+            window_size,
+            extension,
+        )?;
+        if last {
+            eprintln!("[+]\tChromosome {id} processed");
+        }
+        Ok(())
+    })?;
     eprintln!("[+]\tFinished searching genome.");
 
     // optional log file

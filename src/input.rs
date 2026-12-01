@@ -8,7 +8,7 @@
 
 use anyhow::{anyhow, bail, Result};
 use rayon::prelude::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Most threads to read with (gzip and bgzip inflation, indexed reads).
 /// Indexed reads on every core of a large node were 2.4x slower than on 8,
@@ -61,19 +61,6 @@ impl Record {
     }
 }
 
-/// Fails if `bases` has spaces, tabs or form feeds. mmft reads them as
-/// bases (samtools doesn't), so lengths and coordinates would be off
-/// without any error.
-pub(crate) fn check_bases(id: &str, bases: &[u8], path: &Path) -> Result<()> {
-    if memchr::memchr3(b' ', b'\t', b'\x0c', bases).is_some() {
-        bail!(
-            "Sequence {id} in {} has spaces or tabs in its sequence lines. Remove them (e.g. with `sed '/^>/!s/[[:space:]]//g'`) and run again.",
-            path.display()
-        );
-    }
-    Ok(())
-}
-
 /// The ID in a header, as a string.
 fn id_string(head: &[u8]) -> String {
     String::from_utf8_lossy(mmft::id_of(head)).into_owned()
@@ -83,7 +70,6 @@ fn id_string(head: &[u8]) -> String {
 /// that can't be read is an error, after which there are no more.
 pub struct Records {
     reader: mmft::Reader,
-    path: PathBuf,
     failed: bool,
 }
 
@@ -96,7 +82,6 @@ pub(crate) fn open(path: &Path) -> Result<mmft::Reader> {
 pub fn records(path: &Path) -> Result<Records> {
     Ok(Records {
         reader: open(path)?,
-        path: path.to_owned(),
         failed: false,
     })
 }
@@ -114,7 +99,7 @@ impl Iterator for Records {
                 let id = String::from_utf8_lossy(r.id()).into_owned();
                 let desc = r.desc().map(|d| String::from_utf8_lossy(d).into_owned());
                 let seq = r.bases().into_owned();
-                check_bases(&id, &seq, &self.path).map(|()| Record { id, desc, seq })
+                Ok(Record { id, desc, seq })
             }
             Err(e) => Err(e),
         };
@@ -197,7 +182,6 @@ where
                             for &(from, to) in regions {
                                 let mut s = Vec::with_capacity(to - from);
                                 fetcher.fetch(e, from as u64, to as u64, &mut s)?;
-                                check_bases(id, &s, path)?;
                                 seqs.push(s);
                             }
                             Ok(Regions {
@@ -233,9 +217,7 @@ where
         };
         let mut seqs = Vec::with_capacity(wanted.len());
         for (from, to) in wanted {
-            let s = &bases[from..to];
-            check_bases(&id, s, path)?;
-            seqs.push(s.to_vec());
+            seqs.push(bases[from..to].to_vec());
         }
         each(Regions {
             id,
@@ -259,19 +241,14 @@ where
     Ok(all)
 }
 
-/// Streams the bases of each sequence of `reader` (opened from `path`) in
-/// file order, for counting in
+/// Streams the bases of each sequence of `reader` in file order, for
+/// counting in
 /// windows of `window` bp, without holding a whole sequence in memory:
 /// `each(id, offset, bases, last)` gets whole windows at a time (about
 /// [`BATCH_BASES`] at once), from `offset` bp into the sequence. The last
 /// call for a sequence (`last`) has what is left, possibly nothing, and
 /// ends in a part window if the length isn't a multiple of `window`.
-pub(crate) fn window_batches<F>(
-    mut reader: mmft::Reader,
-    path: &Path,
-    window: usize,
-    mut each: F,
-) -> Result<()>
+pub(crate) fn window_batches<F>(mut reader: mmft::Reader, window: usize, mut each: F) -> Result<()>
 where
     F: FnMut(&str, usize, &[u8], bool) -> Result<()>,
 {
@@ -288,14 +265,12 @@ where
             mmft::seq::strip_newlines(chunk, &mut bases);
             if bases.len() >= batch {
                 let whole = bases.len() / window * window;
-                check_bases(&id, &bases[..whole], path)?;
                 each(&id, offset, &bases[..whole], false)?;
                 offset += whole;
                 bases.drain(..whole);
             }
             Ok(())
         })?;
-        check_bases(&id, &bases, path)?;
         each(&id, offset, &bases, true)?;
         if !more {
             break;
@@ -308,6 +283,7 @@ where
 mod tests {
     use super::*;
     use std::io::Write;
+    use std::path::PathBuf;
 
     fn file(name: &str, content: &[u8]) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("tidk-input-{}", std::process::id()));
@@ -333,13 +309,30 @@ mod tests {
         assert_eq!((r[2].id(), r[2].seq()), ("c", &b"NNGG"[..]));
     }
 
+    /// Spaces and tabs in sequence lines aren't bases (mmft 0.6.2, as in
+    /// samtools), whether they can be indexed (only at line ends) or not.
     #[test]
-    fn spaces_are_an_error() {
-        let p = file("s.fa", b">a\nACGT \nACGT\n");
-        let e = records(&p).unwrap().next().unwrap().unwrap_err();
-        assert!(e.to_string().contains("spaces or tabs"), "{e}");
-        let e = window_batches(open(&p).unwrap(), &p, 3, |_, _, _, _| Ok(())).unwrap_err();
-        assert!(e.to_string().contains("spaces or tabs"), "{e}");
+    fn spaces_are_skipped() {
+        for (name, fa) in [
+            ("ends.fa", &b">a\nACGT \nACGT \n"[..]),
+            ("inside.fa", &b">a\nAC GT\nAC\tGT\n"[..]),
+        ] {
+            let p = file(name, fa);
+            let r = records(&p).unwrap().next().unwrap().unwrap();
+            assert_eq!(r.seq(), b"ACGTACGT");
+            for indexed in [true, false] {
+                let got = regions(&p, indexed, |_, len| Some(vec![(0, len), (5, 7)])).unwrap();
+                assert_eq!(got[0].length, 8);
+                assert_eq!(got[0].seqs, vec![b"ACGTACGT".to_vec(), b"CG".to_vec()]);
+            }
+            let mut all = Vec::new();
+            window_batches(open(&p).unwrap(), 3, |_, _, b, _| {
+                all.extend_from_slice(b);
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(all, b"ACGTACGT");
+        }
     }
 
     /// Indexed and read-through regions agree, and batches cover each
@@ -384,7 +377,7 @@ mod tests {
             }
             for window in [1, 7, 60, 2000] {
                 let mut got: Vec<(String, Vec<u8>)> = Vec::new();
-                window_batches(open(p).unwrap(), p, window, |id, offset, bases, last| {
+                window_batches(open(p).unwrap(), window, |id, offset, bases, last| {
                     if offset == 0 {
                         got.push((id.to_owned(), Vec::new()));
                     }

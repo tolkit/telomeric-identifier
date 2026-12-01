@@ -12,14 +12,14 @@ and INSDC bgzip copies for 10). Unusual or malformed input is handled differentl
 
 Median wall time against 0.4.0, on 4 threads:
 
-- 52 assemblies (plain gzip): `ends` 2.1x faster, `explore` 2.0x, `caps` 1.2-1.8x, `search`
-  1.3-1.7x, `find` 1.5x.
-- The bgzip copies of 10 of them, with their `.fai` and `.gzi`: `ends` 24x, `explore` 16x, `caps`
-  5.4x, `search` 2.0x.
-- 100,000 HiFi reads for each of 10 species: `length` 1.5-1.8x, `caps --reads` 1.5x, `explore`
-  1.1x. With every core busy, `explore` on plain-gzip reads can be about 10% slower, as gzip
+- 52 assemblies (plain gzip): `ends` 1.9x faster, `explore` 2.0x, `caps` 1.2-1.6x, `search`
+  1.3-1.7x, `find` 1.4x.
+- The bgzip copies of 10 of them, with their `.fai` and `.gzi`: `ends` 19x, `explore` 23x, `caps`
+  5.0x, `search` 2.0x.
+- 100,000 HiFi reads for each of 10 species: `length` 1.5-1.8x, `caps --reads` 1.3x, `explore`
+  1.2x. With every core busy, `explore` on plain-gzip reads can be about 10% slower, as gzip
   decoded on several threads takes more CPU in all.
-- `search` and `find` used at most 303 MB (584 MB in 0.4.0). Small runs use more than before,
+- `search` and `find` used at most 337 MB (592 MB in 0.4.0). Small runs use more than before,
   about 100-150 MB, for read-ahead.
 
 How:
@@ -43,11 +43,10 @@ How:
 - Empty sequences are left out of `tidk ends`. They were reported with both ends absent.
 - Records after a bare `>` line are read. rust-bio's reader stopped there without an error.
 - Blank lines before the first record are skipped. They were an error.
-- Spaces or tabs in sequence lines are an error, with a message naming the sequence. 0.4.0 dropped
-  them at line ends and kept them elsewhere as non-ACGT characters.
-- Bytes that are not ASCII (or not UTF-8) in sequences are read, and never match a repeat. 0.4.0
-  stopped with an error on non-UTF-8 input, and in `search` and `find` on a window that split a
-  multi-byte character.
+- Characters in FASTA sequence lines that aren't printable ASCII (spaces, tabs, non-ASCII) are not
+  bases, as in samtools: they are skipped, so lengths and coordinates count bases only. 0.4.0
+  dropped whitespace at line ends, kept other whitespace and non-ASCII characters as sequence, and
+  stopped with an error on input that wasn't UTF-8.
 - Malformed or corrupt input gives mmft's error messages, which say what is wrong and where, and can
   fail at a different point. `explore` and `length` exit with an error (1) where they panicked
   (101).
@@ -57,8 +56,8 @@ How:
   --distance` above 1 explores whole sequences, not a panic.
 - A `.fai` no older than the FASTA is trusted. One that doesn't describe the file is an error when
   a read lands outside its sequence. An older one is ignored with a warning.
-- A bgzip file followed by a plain gzip member (as `cat` of a bgzip and a gzip file gives) is an
-  error. 0.4.0 read it.
+- Data after the last gzip member that isn't gzip is ignored with a warning, as gzip does. It was
+  an error.
 - Library: `tidk::open_fasta` returns `tidk::input::Records`. The `fasta` module,
   `open_fasta_reader` and the `zlib-rs` feature are removed.
 

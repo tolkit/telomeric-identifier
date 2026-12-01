@@ -37,7 +37,7 @@ Below is some usage guidance. From 0.2.3 onwards there have been breaking change
 
 ### Input
 
-Every subcommand reads FASTA, FASTQ or GenBank/EMBL, plain or compressed with gzip, bgzip or zstd. The format and compression are detected from the content, not the file name. Input is read with [mmft](https://crates.io/crates/mmft), which decodes gzip on several threads. `ends`, `explore` and `caps` need only part of each sequence, so they read plain FASTA and bgzip through the `.fai` (and `.gzi`) next to the file if there is one (`samtools faidx` or `mmft faidx` makes them), or else through an index built in memory. Spaces or tabs inside sequence lines are an error.
+Every subcommand reads FASTA, FASTQ or GenBank/EMBL, plain or compressed with gzip, bgzip or zstd. The format and compression are detected from the content, not the file name. Input is read with [mmft](https://crates.io/crates/mmft), which decodes gzip on several threads. `ends`, `explore` and `caps` need only part of each sequence, so they read plain FASTA and bgzip through the `.fai` (and `.gzi`) next to the file if there is one (`samtools faidx` or `mmft faidx` makes them), or else through an index built in memory. Spaces, tabs and other characters that aren't printable ASCII in sequence lines are skipped, as samtools skips them.
 
 ### Build
 

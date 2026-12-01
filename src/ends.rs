@@ -228,23 +228,11 @@ fn read_end_windows(
     min_sequence_length: usize,
 ) -> Result<Vec<EndWindows>> {
     let threads = rayon::current_num_threads().clamp(1, READ_THREADS);
-    let ends = |id: &[u8], length: usize, start: &[u8], end: &[u8]| -> Result<EndWindows> {
-        let id = String::from_utf8_lossy(id).into_owned();
-        // mmft counts spaces and tabs in sequence lines as bases, so
-        // lengths and coordinates would be off: fail rather than call
-        // telomeres on them
-        if start.iter().chain(end).any(|b| b.is_ascii_whitespace()) {
-            bail!(
-                "Sequence {id} in {} has spaces or tabs in its sequence lines. Remove them (e.g. with `tr -d ' \\t'`) and run again.",
-                path.display()
-            );
-        }
-        Ok(EndWindows {
-            id,
-            length,
-            start: start.to_ascii_uppercase(),
-            end: end.to_ascii_uppercase(),
-        })
+    let ends = |id: &[u8], length: usize, start: &[u8], end: &[u8]| EndWindows {
+        id: String::from_utf8_lossy(id).into_owned(),
+        length,
+        start: start.to_ascii_uppercase(),
+        end: end.to_ascii_uppercase(),
     };
     let wanted = |length: usize| length > 0 && length >= min_sequence_length;
 
@@ -273,7 +261,7 @@ fn read_end_windows(
                         end.clear();
                         fetcher.fetch(e, 0, w, start)?;
                         fetcher.fetch(e, e.len - w, e.len, end)?;
-                        ends(&e.name, length, start, end)
+                        Ok(ends(&e.name, length, start, end))
                     },
                 )
                 .collect()
@@ -317,7 +305,7 @@ fn read_end_windows(
             length,
             &start[..w],
             &tail[tail.len() - w..],
-        )?);
+        ));
     }
     Ok(records)
 }

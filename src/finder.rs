@@ -98,19 +98,14 @@ pub fn finder(matches: &clap::ArgMatches, sc: SubCommand) -> Result<()> {
     // count the windows of each sequence as it is read, and write them
     // (a repeat at a time) when it has been
     let mut counts = WindowCounts::new(repeats, window_size);
-    input::window_batches(
-        reader,
-        &input_fasta,
-        window_size,
-        |id, offset, bases, last| {
-            counts.add(bases)?;
-            if last {
-                counts.write(&mut finder_file, id, offset + bases.len())?;
-                eprintln!("[+]\tChromosome {id} processed");
-            }
-            Ok(())
-        },
-    )?;
+    input::window_batches(reader, window_size, |id, offset, bases, last| {
+        counts.add(bases)?;
+        if last {
+            counts.write(&mut finder_file, id, offset + bases.len())?;
+            eprintln!("[+]\tChromosome {id} processed");
+        }
+        Ok(())
+    })?;
     eprintln!("[+]\tFinished searching genome.");
 
     // optional log file

@@ -40,7 +40,7 @@ regex = "1.10.6"
 memchr = "2.7"
 # sequence input: FASTA/FASTQ/GenBank, plain, gzip (decoded on several
 # threads), bgzip or zstd, and indexed region reads (.fai/.gzi)
-mmft = { version = "0.6", default-features = false }
+mmft = { version = "0.6.2", default-features = false }
 
 [dev-dependencies]
 # gzip test inputs
