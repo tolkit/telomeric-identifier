@@ -92,6 +92,8 @@ Only `present` ends count towards T2T. Three files are written:
 For example:
 `tidk ends --min-sequence-length 1000000 -o ilManJurt1 ilManJurt1.1.fa.gz` calls telomeres on the chromosomes of the meadow brown (*Maniola jurtina*) assembly, skipping unplaced scaffolds.
 
+Only the ends of each sequence are read from plain FASTA and bgzip files, through the `.fai` (and `.gzi`) next to the file if there is one (`samtools faidx` or `mmft faidx` makes them), or else an index built in memory. Plain gzip is read through.
+
 ```
 Call telomeres at both ends of each sequence, for telomere-to-telomere (T2T) assessment of an assembly.
 

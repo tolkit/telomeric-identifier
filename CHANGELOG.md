@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased (1.0)
+
+tidk 1.0 reads its input with [mmft](https://crates.io/crates/mmft). `ends` is the first subcommand
+to move over.
+
+### Performance
+
+- `tidk ends` reads only the ends of each sequence. For plain FASTA and bgzip (BGZF), it uses the
+  `.fai` (and `.gzi`) next to the file, as Tree of Life releases have, or builds an index in memory.
+  On a 402 Mb bgzip assembly with its index it takes 0.08 s (0.6 s in 0.4.0). Plain gzip, zstd,
+  FASTQ, GenBank/EMBL and FASTA that samtools couldn't index (lines of uneven length, repeated
+  names) are read through; plain gzip takes 0.36 s (2.0 s).
+
+### Changed
+
+- gzip is inflated with zlib-rs in every subcommand (the 0.4.0 `zlib-rs` feature, now removed).
+  Output from valid input is the same; corrupt gzip can fail at a different point, with a
+  different error.
+- `tidk ends`:
+  - Empty sequences are left out. They were reported with both ends absent.
+  - Records after a bare `>` line are read. rust-bio's reader stopped there without an error.
+  - FASTQ and GenBank/EMBL input are accepted.
+  - Malformed input gives mmft's error messages, which say what is wrong and where.
+  - A `.fai` no older than the FASTA is trusted. One that doesn't describe the file is an error
+    when a read lands outside its sequence. An older one is ignored with a warning.
+  - Spaces or tabs in sequence lines are an error. rust-bio's reader dropped them at line ends.
+
 ## 0.4.0
 
 Output is the same as 0.3.3 for the same input and arguments (stdout, stderr, exit status and every

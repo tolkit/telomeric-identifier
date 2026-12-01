@@ -1,11 +1,11 @@
 use crate::explore::{self, Orientation};
-use crate::{open_fasta, utils};
-use anyhow::{bail, Result};
+use crate::utils;
+use anyhow::{anyhow, bail, Result};
 use clap::crate_version;
 use rayon::prelude::*;
 use std::fs::{create_dir_all, File};
 use std::io::{LineWriter, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Runs of the unit closer together than this (bp) are merged into one telomere.
 const MERGE_GAP: usize = 100;
@@ -168,22 +168,7 @@ pub fn ends(matches: &clap::ArgMatches) -> Result<()> {
         bail!("--min-length ({min_length}) can't be longer than --window ({window}).");
     }
 
-    // only keep the ends of each sequence in memory
-    let mut records = Vec::new();
-    for result in open_fasta(input_fasta)?.records() {
-        let record = result?;
-        let seq = record.seq();
-        if seq.len() < min_sequence_length {
-            continue;
-        }
-        let w = window.min(seq.len());
-        records.push(EndWindows {
-            id: record.id().to_owned(),
-            length: seq.len(),
-            start: seq[..w].to_ascii_uppercase(),
-            end: seq[seq.len() - w..].to_ascii_uppercase(),
-        });
-    }
+    let records = read_end_windows(input_fasta, window, min_sequence_length)?;
     if records.is_empty() {
         bail!("No sequences of at least {min_sequence_length}bp in the input.");
     }
@@ -223,6 +208,118 @@ pub fn ends(matches: &clap::ArgMatches) -> Result<()> {
     print_summary(&calls);
 
     Ok(())
+}
+
+/// Most threads to read with (BGZF inflation and window reads).
+const READ_THREADS: usize = 8;
+
+/// The windows at both ends of every non-empty sequence of at least
+/// `min_sequence_length` bp, in file order, uppercased.
+///
+/// Plain FASTA and BGZF are read through an index, so only the ends are
+/// read: the `.fai` (and `.gzi`) next to the file if they are no older than
+/// it, or else an index built in memory. Plain gzip and zstd can't be
+/// indexed, nor can FASTQ, GenBank/EMBL or FASTA that samtools couldn't
+/// index (lines of uneven length, repeated names), so these are read
+/// through instead.
+fn read_end_windows(
+    path: &Path,
+    window: usize,
+    min_sequence_length: usize,
+) -> Result<Vec<EndWindows>> {
+    let threads = rayon::current_num_threads().clamp(1, READ_THREADS);
+    let ends = |id: &[u8], length: usize, start: &[u8], end: &[u8]| -> Result<EndWindows> {
+        let id = String::from_utf8_lossy(id).into_owned();
+        // mmft counts spaces and tabs in sequence lines as bases, so
+        // lengths and coordinates would be off: fail rather than call
+        // telomeres on them
+        if start.iter().chain(end).any(|b| b.is_ascii_whitespace()) {
+            bail!(
+                "Sequence {id} in {} has spaces or tabs in its sequence lines. Remove them (e.g. with `tr -d ' \\t'`) and run again.",
+                path.display()
+            );
+        }
+        Ok(EndWindows {
+            id,
+            length,
+            start: start.to_ascii_uppercase(),
+            end: end.to_ascii_uppercase(),
+        })
+    };
+    let wanted = |length: usize| length > 0 && length >= min_sequence_length;
+
+    // Even with 40,000 10 kb contigs (so the windows are the whole genome,
+    // twice), reading them through an index beats reading the file through,
+    // as does building an index in memory for BGZF without a .fai. Window
+    // reads run on at most `threads` threads: on every core of a large node
+    // they were 2.4x slower.
+    if let Some(index) = mmft::Indexed::open_or_build(path, threads)? {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()?;
+        return pool.install(|| {
+            index
+                .fai
+                .entries
+                .par_iter()
+                .filter(|e| wanted(e.len as usize))
+                .map_init(
+                    || (index.fetcher(), Vec::new(), Vec::new()),
+                    |(fetcher, start, end), e| {
+                        let fetcher = fetcher.as_mut().map_err(|err| anyhow!("{err:#}"))?;
+                        let length = e.len as usize;
+                        let w = window.min(length) as u64;
+                        start.clear();
+                        end.clear();
+                        fetcher.fetch(e, 0, w, start)?;
+                        fetcher.fetch(e, e.len - w, e.len, end)?;
+                        ends(&e.name, length, start, end)
+                    },
+                )
+                .collect()
+        });
+    }
+
+    // read through, keeping only the first `window` bases of each sequence
+    // and a rolling buffer of its last ones, so memory doesn't grow with the
+    // length of a chromosome
+    let mut reader = mmft::open_with_threads(path, threads)?;
+    let mut records = Vec::new();
+    let (mut head, mut bases, mut start, mut tail) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    loop {
+        start.clear();
+        tail.clear();
+        let mut length = 0;
+        let more = reader.next_streaming(&mut head, |chunk| {
+            bases.clear();
+            mmft::seq::strip_newlines(chunk, &mut bases);
+            length += bases.len();
+            if start.len() < window {
+                let take = (window - start.len()).min(bases.len());
+                start.extend_from_slice(&bases[..take]);
+            }
+            tail.extend_from_slice(&bases);
+            if tail.len() > 2 * window {
+                tail.drain(..tail.len() - window);
+            }
+            Ok(())
+        })?;
+        if !more {
+            break;
+        }
+        if !wanted(length) {
+            continue;
+        }
+        let w = window.min(length);
+        records.push(ends(
+            mmft::id_of(&head),
+            length,
+            &start[..w],
+            &tail[tail.len() - w..],
+        )?);
+    }
+    Ok(records)
 }
 
 /// The primitive canonical unit of a repeat given on the command line.
