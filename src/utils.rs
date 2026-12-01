@@ -38,7 +38,7 @@ pub fn find_motifs(motif: &str, string: &str) -> Motifs {
 /// count them: the leftmost occurrence, then the next starting after it, and
 /// so on. Windows are counted in parallel.
 ///
-/// `seq` must be ASCII and the motifs non-empty; windows are uppercased
+/// The motifs must be non-empty; ASCII letters in windows are uppercased
 /// before counting. Panics, as `chunks` does, if `window_size` is 0.
 pub(crate) fn window_counts(
     seq: &[u8],
@@ -62,6 +62,37 @@ pub(crate) fn window_counts(
                 Cow::Borrowed(w)
             };
             (forward.find_iter(&w).count(), reverse.find_iter(&w).count())
+        })
+        .collect()
+}
+
+/// [`window_counts`] for any sequence and motifs: bytes that aren't ASCII
+/// letters never match an ASCII motif. If the motif is empty or not ASCII,
+/// each window is counted as UTF-8 text (an error if a window isn't),
+/// uppercased as text, with [`find_motifs`] and
+/// [`remove_overlapping_indexes`]. Both strands' overlaps are removed at the
+/// forward motif's length.
+pub(crate) fn window_counts_any(
+    seq: &[u8],
+    window_size: usize,
+    forward: &str,
+    reverse: &str,
+) -> anyhow::Result<Vec<(usize, usize)>> {
+    if !forward.is_empty() && forward.is_ascii() {
+        return Ok(window_counts(
+            seq,
+            window_size,
+            forward.as_bytes(),
+            reverse.as_bytes(),
+        ));
+    }
+    seq.chunks(window_size)
+        .map(|window| {
+            let upper = std::str::from_utf8(window)?.to_uppercase();
+            let count = |motif: &str| {
+                remove_overlapping_indexes(find_motifs(motif, &upper).indexes, forward.len()).len()
+            };
+            Ok((count(forward), count(reverse)))
         })
         .collect()
 }

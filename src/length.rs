@@ -1,5 +1,5 @@
 use crate::ends::{self, Block, EndsConfig, Side, Status, Strand, Telomere, STRAND_BIAS_WARNING};
-use crate::open_fasta;
+use crate::input;
 use anyhow::Result;
 use clap::crate_version;
 use rayon::prelude::*;
@@ -101,17 +101,17 @@ pub fn length(matches: &clap::ArgMatches) -> Result<()> {
 
     let scanned = AtomicUsize::new(0);
     let (sender, receiver) = channel();
-    open_fasta(input_fasta)?
-        .records()
+    input::records(input_fasta)?
         .enumerate()
         .par_bridge()
-        .for_each_with(sender, |s, (index, record)| {
-            let record = record.expect("[-]\tError during fasta record parsing.");
+        .try_for_each_with(sender, |s, (index, record)| -> Result<()> {
+            let record = record?;
             scanned.fetch_add(1, Ordering::Relaxed);
             for t in read_telomeres(index, record.id(), record.seq(), &config) {
                 s.send(t).expect("Did not send!");
             }
-        });
+            Ok(())
+        })?;
     let mut telomeres: Vec<ReadTelomere> = receiver.into_iter().collect();
     telomeres.sort_by_key(|t| (t.index, t.side == Side::End));
     let scanned = scanned.into_inner();

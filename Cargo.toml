@@ -1,6 +1,6 @@
 [package]
 name = "tidk"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["Max Brown <mb39@sanger.ac.uk>"]
 edition = "2021"
 license = "MIT"
@@ -34,16 +34,17 @@ cmake = "=0.1.45"
 reqwest = {version = "0.12.7", features = ["blocking", "json"]}
 dirs = "5.0.1"
 base64 = "0.22.1"
-# gzip in tidk's own FASTA reader (subcommands not yet reading through mmft).
-# mmft turns on flate2's zlib-rs feature, which flate2 then uses in place of
-# miniz_oxide for every caller.
-flate2 = "1.1.5"
 # sequence name filters in caps
 regex = "1.10.6"
-# line splitting in the FASTA reader, motif search
+# motif search, whitespace checks
 memchr = "2.7"
-# FASTA input: indexed region reads (.fai/.gzi), BGZF inflated with libdeflate
+# sequence input: FASTA/FASTQ/GenBank, plain, gzip (decoded on several
+# threads), bgzip or zstd, and indexed region reads (.fai/.gzi)
 mmft = { version = "0.6", default-features = false }
+
+[dev-dependencies]
+# gzip test inputs
+flate2 = "1.1.5"
 
 [profile.release]
 lto = "fat"

@@ -1,12 +1,12 @@
-use crate::{open_fasta, utils, SubCommand};
+use crate::{input, utils, SubCommand};
 use anyhow::bail;
 use anyhow::Result;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::sync_channel;
 use std::sync::Mutex;
 
 // when distance == 1, we get lower estimate of telomeric repeat number
@@ -140,8 +140,73 @@ pub fn explore(matches: &clap::ArgMatches, sc: SubCommand) -> Result<()> {
     Ok(())
 }
 
+/// Bases of arms explored at a time, while the next are read.
+const EXPLORE_BATCH_BASES: usize = 4 << 20;
+/// Batches held at once, being explored or waiting to be.
+const IN_FLIGHT: usize = 4;
+
 /// Where verbose messages go: printed, or kept to print later.
 type Log<'a> = Option<&'a (dyn Fn(String) + Sync)>;
+
+/// What explore looks for, and what it has found.
+struct Exploring<'a> {
+    lengths: &'a [usize],
+    verbose: bool,
+    threshold: usize,
+    error_tolerant: bool,
+    /// verbose messages of each length but the first, to print later
+    kept: Vec<Mutex<Vec<String>>>,
+    found: Mutex<Vec<RepeatPositions>>,
+}
+
+impl Exploring<'_> {
+    /// Runs of each length in both arms of a sequence, as positions in the
+    /// whole sequence. The first length's verbose messages are printed, a
+    /// sequence's arms in order, as a pass per length gave them.
+    fn record(&self, record: &input::Regions) {
+        let id = record.id.as_str();
+        let sequences = &record.seqs;
+        // the right hand arm starts this far into the record
+        let offsets = [0, record.length - sequences[1].len()];
+
+        // each length, then each arm, as separate passes would have
+        let tasks: Vec<(usize, usize)> = (0..self.lengths.len())
+            .flat_map(|i| (0..2).map(move |a| (i, a)))
+            .collect();
+        let found: Vec<(usize, Option<RepeatPositions>, Vec<String>)> = tasks
+            .into_par_iter()
+            .map(|(i, a)| {
+                let (sequence, length) = (&sequences[a], self.lengths[i]);
+                // this task's messages, given out below in task order
+                let messages = Mutex::new(Vec::new());
+                let push = |m: String| messages.lock().unwrap().push(m);
+                let log: Log = self.verbose.then_some(&push);
+                let positions = if self.error_tolerant {
+                    tolerant_positions(sequence, length, log, id, self.threshold)
+                } else {
+                    exact_positions(sequence, length, log, id, self.threshold)
+                };
+                let positions = positions.map(|mut r| {
+                    r.shift(offsets[a]);
+                    r
+                });
+                (i, positions, messages.into_inner().unwrap())
+            })
+            .collect();
+        let mut runs = Vec::new();
+        for (i, positions, messages) in found {
+            for m in messages {
+                if i == 0 {
+                    eprintln!("{m}");
+                } else {
+                    self.kept[i].lock().unwrap().push(m);
+                }
+            }
+            runs.extend(positions);
+        }
+        self.found.lock().unwrap().extend(runs);
+    }
+}
 
 /// Scan every record in the fasta for tandem runs of each kmer length, in
 /// one pass. Run coordinates are relative to the whole record, so runs found
@@ -149,75 +214,80 @@ type Log<'a> = Option<&'a (dyn Fn(String) + Sync)>;
 /// length are printed as they happen; those for the others are returned, per
 /// length, to print later.
 fn explore_lengths(
-    input_fasta: &PathBuf,
+    input_fasta: &Path,
     lengths: &[usize],
     dist_from_chromosome_end: f64,
     verbose: bool,
     threshold: usize,
     error_tolerant: bool,
 ) -> Result<(Vec<RepeatPositions>, Vec<Vec<String>>)> {
-    let reader = open_fasta(input_fasta)?;
-    let kept: Vec<Mutex<Vec<String>>> = lengths.iter().map(|_| Mutex::new(Vec::new())).collect();
+    let exploring = Exploring {
+        lengths,
+        verbose,
+        threshold,
+        error_tolerant,
+        kept: lengths.iter().map(|_| Mutex::new(Vec::new())).collect(),
+        found: Mutex::new(Vec::new()),
+    };
 
-    let (sender, receiver) = channel();
-    reader
-        .records()
-        .par_bridge()
-        .for_each_with(sender, |s, record| {
-            let record = record.expect("[-]\tError during fasta record parsing.");
-            let id = record.id();
-            let seq_len = record.seq().len();
-
-            let sequences = split_seq_by_distance(&record, dist_from_chromosome_end, seq_len);
-            // the right hand arm starts this far into the record
-            let offsets = [0, seq_len - sequences[1].len()];
-
-            // each length, then each arm, as separate passes would have
-            let tasks: Vec<(usize, usize)> = (0..lengths.len())
-                .flat_map(|i| (0..2).map(move |a| (i, a)))
-                .collect();
-            let found: Vec<(usize, Option<RepeatPositions>, Vec<String>)> = tasks
-                .into_par_iter()
-                .map(|(i, a)| {
-                    let (sequence, length) = (&sequences[a], lengths[i]);
-                    // this task's messages, given out below in task order
-                    let messages = Mutex::new(Vec::new());
-                    let push = |m: String| messages.lock().unwrap().push(m);
-                    let log: Log = verbose.then_some(&push);
-                    let positions = if error_tolerant {
-                        tolerant_positions(sequence, length, log, id, threshold)
-                    } else {
-                        exact_positions(sequence, length, log, id, threshold)
-                    };
-                    let positions = positions.map(|mut r| {
-                        r.shift(offsets[a]);
-                        r
-                    });
-                    (i, positions, messages.into_inner().unwrap())
-                })
-                .collect();
-            // the first length's messages now, the others' after the pass;
-            // a record's arms in order, as a pass per length gave them
-            for (i, positions, messages) in found {
-                for m in messages {
-                    if i == 0 {
-                        eprintln!("{m}");
-                    } else {
-                        kept[i].lock().unwrap().push(m);
+    // only the arms are read: ceil(length * distance) bp at each end of a
+    // sequence (the whole sequence at most), through an index when they are
+    // a small part of it. They are read in batches on their own thread, and
+    // explored as they come.
+    let arm =
+        |length: usize| ((length as f64 * dist_from_chromosome_end).ceil() as usize).min(length);
+    let indexed = dist_from_chromosome_end < 0.25;
+    let (batches, read) = sync_channel::<Vec<input::Regions>>(1);
+    std::thread::scope(|scope| -> Result<()> {
+        let reading = scope.spawn(move || {
+            let (mut batch, mut bases) = (Vec::new(), 0);
+            let stopped = || anyhow::anyhow!("explore stopped reading");
+            input::each_region(
+                input_fasta,
+                indexed,
+                |_, length| {
+                    let k = arm(length);
+                    Some(vec![(0, k), (length - k, length)])
+                },
+                |regions| {
+                    bases += regions.seqs.iter().map(Vec::len).sum::<usize>();
+                    batch.push(regions);
+                    if bases >= EXPLORE_BATCH_BASES {
+                        bases = 0;
+                        batches
+                            .send(std::mem::take(&mut batch))
+                            .map_err(|_| stopped())?;
                     }
-                }
-                if let Some(r) = positions {
-                    s.send(r).expect("Did not send!");
-                }
+                    Ok(())
+                },
+            )?;
+            batches.send(batch).map_err(|_| stopped())
+        });
+        // each batch is a task of its own, so threads go on to the next
+        // batch without waiting for the last record of this one; at most
+        // IN_FLIGHT batches are held at once (a slot is taken per batch, and
+        // freed when it has been explored)
+        let (slots, freed) = sync_channel::<()>(IN_FLIGHT);
+        let (freed, exploring) = (&Mutex::new(freed), &exploring);
+        rayon::in_place_scope(|tasks| {
+            for batch in read {
+                slots.send(()).expect("slots are freed in this scope");
+                tasks.spawn(move |_| {
+                    batch.par_iter().for_each(|record| exploring.record(record));
+                    freed.lock().unwrap().recv().expect("a slot was taken");
+                });
             }
         });
+        reading.join().expect("the reading thread panicked")
+    })?;
 
+    let Exploring { kept, found, .. } = exploring;
     let messages = kept.into_iter().map(|k| k.into_inner().unwrap()).collect();
-    Ok((receiver.into_iter().collect(), messages))
+    Ok((found.into_inner().unwrap(), messages))
 }
 
 pub fn split_seq_by_distance(
-    sequence: &crate::fasta::Record,
+    sequence: &crate::input::Record,
     dist_from_chromosome_end: f64,
     seq_len: usize,
 ) -> [Vec<u8>; 2] {
@@ -1242,7 +1312,7 @@ mod tests {
     const DIST_FROM_CHROM_END: f64 = 0.5;
 
     fn split_by_dist(genome: &str) -> [Vec<u8>; 2] {
-        let record = crate::fasta::Record::with_attrs("id1", None, genome.as_bytes());
+        let record = crate::input::Record::with_attrs("id1", None, genome.as_bytes());
         split_seq_by_distance(&record, DIST_FROM_CHROM_END, genome.len())
     }
 

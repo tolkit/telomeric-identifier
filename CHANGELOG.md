@@ -1,31 +1,66 @@
 # Changelog
 
-## Unreleased (1.0)
+## 0.5.0 (Maianthemum)
 
-tidk 1.0 reads its input with [mmft](https://crates.io/crates/mmft). `ends` is the first subcommand
-to move over.
+tidk reads its input with [mmft](https://crates.io/crates/mmft) in every subcommand. For the same
+well-formed input and arguments, output is the same as 0.4.0's (stdout, stderr, exit status and
+every output file, apart from the version in JSON), except that `ends` leaves out empty sequences.
+Checked on 245 test cases and 548 runs on 52 Darwin Tree of Life assemblies (with reads for 10,
+and INSDC bgzip copies for 10). Unusual or malformed input is handled differently (see Changed).
 
 ### Performance
 
-- `tidk ends` reads only the ends of each sequence. For plain FASTA and bgzip (BGZF), it uses the
-  `.fai` (and `.gzi`) next to the file, as Tree of Life releases have, or builds an index in memory.
-  On a 402 Mb bgzip assembly with its index it takes 0.08 s (0.6 s in 0.4.0). Plain gzip, zstd,
-  FASTQ, GenBank/EMBL and FASTA that samtools couldn't index (lines of uneven length, repeated
-  names) are read through; plain gzip takes 0.36 s (2.0 s).
+Median wall time against 0.4.0, on 4 threads:
+
+- 52 assemblies (plain gzip): `ends` 2.1x faster, `explore` 2.0x, `caps` 1.2-1.8x, `search`
+  1.3-1.7x, `find` 1.5x.
+- The bgzip copies of 10 of them, with their `.fai` and `.gzi`: `ends` 24x, `explore` 16x, `caps`
+  5.4x, `search` 2.0x.
+- 100,000 HiFi reads for each of 10 species: `length` 1.5-1.8x, `caps --reads` 1.5x, `explore`
+  1.1x. With every core busy, `explore` on plain-gzip reads can be about 10% slower, as gzip
+  decoded on several threads takes more CPU in all.
+- `search` and `find` used at most 303 MB (584 MB in 0.4.0). Small runs use more than before,
+  about 100-150 MB, for read-ahead.
+
+How:
+
+- `tidk ends`, `tidk explore` and `tidk caps` read only the parts of each sequence they use: the
+  ends (and for `caps`, the interior windows). For plain FASTA and bgzip (BGZF), they use the
+  `.fai` (and `.gzi`) next to the file, as Tree of Life releases have, or build an index in memory.
+- Plain gzip is decoded on several threads, in every subcommand.
+- `tidk search` and `tidk find` count windows as the sequence is read, so memory no longer grows
+  with the longest chromosome.
+
+### Added
+
+- FASTQ and GenBank/EMBL input, and zstd compression, in every subcommand (e.g. `tidk length` on
+  FASTQ reads, `tidk caps --reads reads.fq.gz`).
+- Compression is detected from the content, not the `.gz` extension, so a plain FASTA named `.gz`
+  or a gzipped one without the extension is read.
 
 ### Changed
 
-- gzip is inflated with zlib-rs in every subcommand (the 0.4.0 `zlib-rs` feature, now removed).
-  Output from valid input is the same; corrupt gzip can fail at a different point, with a
-  different error.
-- `tidk ends`:
-  - Empty sequences are left out. They were reported with both ends absent.
-  - Records after a bare `>` line are read. rust-bio's reader stopped there without an error.
-  - FASTQ and GenBank/EMBL input are accepted.
-  - Malformed input gives mmft's error messages, which say what is wrong and where.
-  - A `.fai` no older than the FASTA is trusted. One that doesn't describe the file is an error
-    when a read lands outside its sequence. An older one is ignored with a warning.
-  - Spaces or tabs in sequence lines are an error. rust-bio's reader dropped them at line ends.
+- Empty sequences are left out of `tidk ends`. They were reported with both ends absent.
+- Records after a bare `>` line are read. rust-bio's reader stopped there without an error.
+- Blank lines before the first record are skipped. They were an error.
+- Spaces or tabs in sequence lines are an error, with a message naming the sequence. 0.4.0 dropped
+  them at line ends and kept them elsewhere as non-ACGT characters.
+- Bytes that are not ASCII (or not UTF-8) in sequences are read, and never match a repeat. 0.4.0
+  stopped with an error on non-UTF-8 input, and in `search` and `find` on a window that split a
+  multi-byte character.
+- Malformed or corrupt input gives mmft's error messages, which say what is wrong and where, and can
+  fail at a different point. `explore` and `length` exit with an error (1) where they panicked
+  (101).
+- `tidk caps --reads`: a read file that can't be read is an error. Reading used to stop at the
+  first bad record, without one.
+- `tidk search` and `tidk find` with `--window 0` give an error, not a panic. `tidk explore
+  --distance` above 1 explores whole sequences, not a panic.
+- A `.fai` no older than the FASTA is trusted. One that doesn't describe the file is an error when
+  a read lands outside its sequence. An older one is ignored with a warning.
+- A bgzip file followed by a plain gzip member (as `cat` of a bgzip and a gzip file gives) is an
+  error. 0.4.0 read it.
+- Library: `tidk::open_fasta` returns `tidk::input::Records`. The `fasta` module,
+  `open_fasta_reader` and the `zlib-rs` feature are removed.
 
 ## 0.4.0
 
