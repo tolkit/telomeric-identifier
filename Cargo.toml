@@ -1,6 +1,6 @@
 [package]
 name = "tidk"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["Max Brown <mb39@sanger.ac.uk>"]
 edition = "2021"
 license = "MIT"
@@ -34,22 +34,21 @@ cmake = "=0.1.45"
 reqwest = {version = "0.12.7", features = ["blocking", "json"]}
 dirs = "5.0.1"
 base64 = "0.22.1"
-# inflate with miniz_oxide (flate2's default), as tidk always has: other
-# backends decode corrupt gzip differently (where it fails, and the error)
-flate2 = "1.1.5"
 # sequence name filters in caps
 regex = "1.10.6"
-# line splitting in the FASTA reader, motif search
+# motif search, whitespace checks
 memchr = "2.7"
+# sequence input: FASTA/FASTQ/GenBank, plain, gzip (decoded on several
+# threads), bgzip or zstd, and indexed region reads (.fai/.gzi)
+mmft = { version = "0.6.2", default-features = false }
+
+[dev-dependencies]
+# gzip test inputs
+flate2 = "1.1.5"
 
 [profile.release]
 lto = "fat"
 codegen-units = 1
-
-[features]
-# Inflate plain gzip about 25% faster with zlib-rs. Output from valid input is
-# the same; corrupt gzip can fail at a different point, with a different error.
-zlib-rs = ["flate2/zlib-rs"]
 
 # The profile that 'cargo dist' will build with
 [profile.dist]

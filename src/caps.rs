@@ -28,7 +28,7 @@
 use crate::anchor::{self, Baits};
 use crate::ends::{self, EndsConfig, Side, Status};
 use crate::tandem::{self, Array, CodeSet, FAMILY_K};
-use crate::{explore, open_fasta, utils};
+use crate::{explore, input, utils};
 use anyhow::{bail, Context, Result};
 use clap::crate_version;
 use rayon::prelude::*;
@@ -248,21 +248,38 @@ pub fn caps(matches: &clap::ArgMatches) -> Result<()> {
     // inwards, as they are analysed) are found while the rest of the input
     // is read: (window, arrays).
     let early: Mutex<Vec<(usize, Vec<Array>)>> = Mutex::new(Vec::new());
-    rayon::scope(|scope| -> Result<()> {
-        for result in open_fasta(input_fasta)?.records() {
-            let record = result?;
-            let id = record.id().to_owned();
-            let len = record.seq().len();
-            if len < min_sequence_length
-                || len < 2 * window
-                || include.as_ref().is_some_and(|r| !r.is_match(&id))
-                || exclude.as_ref().is_some_and(|r| r.is_match(&id))
-            {
-                continue;
+    // what is read of each sequence: its end windows, the baits, and the
+    // interior windows (all of them with an index)
+    let wanted = |id: &str, len: usize| -> Option<Vec<(usize, usize)>> {
+        if len < min_sequence_length
+            || len < 2 * window
+            || include.as_ref().is_some_and(|r| !r.is_match(id))
+            || exclude.as_ref().is_some_and(|r| r.is_match(id))
+        {
+            return None;
+        }
+        let mut regions = vec![(0, window), (len - window, len)];
+        if !reads.is_empty() {
+            let b = bait.min(len / 2);
+            regions.extend([(0, b), (len - b, len)]);
+        }
+        if len >= (n_interior + 2) * window {
+            for i in 1..=n_interior {
+                let mid = len * i / (n_interior + 1);
+                regions.push((mid - window / 2, mid + window / 2));
             }
-            // windows and baits of the uppercase sequence
-            let seq = record.seq();
-            let upper = |from: usize, to: usize| seq[from..to].to_ascii_uppercase();
+        }
+        Some(regions)
+    };
+    rayon::scope(|scope| -> Result<()> {
+        input::each_region(input_fasta, true, wanted, |record| {
+            let input::Regions {
+                id,
+                length: len,
+                seqs,
+            } = record;
+            let mut seqs = seqs.into_iter();
+            let mut next = || seqs.next().expect("a region for each window");
             let mut push = |kind, position, s: Vec<u8>| {
                 let oriented = if kind == Kind::End {
                     revcomp(&s)
@@ -283,12 +300,12 @@ pub fn caps(matches: &clap::ArgMatches) -> Result<()> {
                     telomere: None,
                 })
             };
-            push(Kind::Start, 0, upper(0, window));
-            push(Kind::End, len - window, upper(len - window, len));
+            // windows and baits of the uppercase sequence
+            push(Kind::Start, 0, next().to_ascii_uppercase());
+            push(Kind::End, len - window, next().to_ascii_uppercase());
             if !reads.is_empty() {
-                let b = bait.min(len / 2);
-                baits.push(upper(0, b));
-                baits.push(anchor::revcomp(&seq[len - b..]));
+                baits.push(next().to_ascii_uppercase());
+                baits.push(anchor::revcomp(&next()));
             }
             if len >= (n_interior + 2) * window {
                 for i in 1..=n_interior {
@@ -296,12 +313,12 @@ pub fn caps(matches: &clap::ArgMatches) -> Result<()> {
                     push(
                         Kind::Interior,
                         mid - window / 2,
-                        upper(mid - window / 2, mid + window / 2),
+                        next().to_ascii_uppercase(),
                     );
                 }
             }
-        }
-        Ok(())
+            Ok(())
+        })
     })?;
     let mut early = early.into_inner().unwrap();
     early.sort_unstable_by_key(|e| e.0);
@@ -427,18 +444,19 @@ pub fn caps(matches: &clap::ArgMatches) -> Result<()> {
 
 /// The next reads, up to about [`READ_BATCH_BASES`] bases.
 fn next_batch(
-    records: &mut impl Iterator<Item = crate::fasta::Record>,
-) -> Vec<crate::fasta::Record> {
+    records: &mut impl Iterator<Item = Result<input::Record>>,
+) -> Result<Vec<input::Record>> {
     let mut batch = Vec::new();
     let mut bases = 0;
     for r in records.by_ref() {
+        let r = r?;
         bases += r.seq().len();
         batch.push(r);
         if bases >= READ_BATCH_BASES {
             break;
         }
     }
-    batch
+    Ok(batch)
 }
 
 /// What the reads say about one end.
@@ -484,9 +502,9 @@ fn end_reads(
     let mut n_reads = 0usize;
     for path in reads {
         // Reads are anchored in parallel in batches, and taken in input
-        // order. (A record that fails to parse ends the file, as before.)
-        let mut records = open_fasta(path)?.records().map_while(|r| r.ok());
-        let mut batch = next_batch(&mut records);
+        // order. A read that can't be read is an error.
+        let mut records = input::records(path)?;
+        let mut batch = next_batch(&mut records)?;
         let mut hits: Vec<(String, anchor::Hit)> = Vec::new();
         while !batch.is_empty() {
             // read the next batch while this one is anchored
@@ -504,7 +522,7 @@ fn end_reads(
                 },
             );
             hits.extend(anchored.into_iter().flatten());
-            batch = next;
+            batch = next?;
         }
         for (id, h) in hits {
             if -h.overhang <= DEPTH_AT && h.span_end >= DEPTH_AT + DEPTH_SPAN {

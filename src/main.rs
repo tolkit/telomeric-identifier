@@ -24,7 +24,7 @@ fn main() -> Result<()> {
                     Arg::new("fasta")
                         .value_name("FASTA")
                         .value_parser(value_parser!(PathBuf))
-                        .help("The input fasta file")
+                        .help("The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd")
                         .required_unless_present("print")
                 )
                 .arg(
@@ -74,7 +74,7 @@ fn main() -> Result<()> {
                         .value_name("FASTA")
                         .value_parser(value_parser!(PathBuf))
                         .required(true)
-                        .help("The input fasta file")
+                        .help("The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd")
                 )
                 .arg(
                     arg!(-l --length [LENGTH] "Length of substring, instead of a range from --minimum to --maximum")
@@ -131,7 +131,7 @@ fn main() -> Result<()> {
                         .value_name("FASTA")
                         .value_parser(value_parser!(PathBuf))
                         .required(true)
-                        .help("The input fasta file")
+                        .help("The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd")
                 )
                 .arg(
                     arg!(-s --string [STRING] "The telomeric repeat unit, in any rotation or orientation. Discovered from the sequence ends if not given.")
@@ -179,7 +179,7 @@ fn main() -> Result<()> {
                         .value_name("FASTA")
                         .value_parser(value_parser!(PathBuf))
                         .required(true)
-                        .help("The input fasta file")
+                        .help("The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd")
                 )
                 .arg(
                     arg!(-s --string [STRING] "The telomeric repeat unit, in any rotation or orientation. Discovered from the sequence ends if not given.")
@@ -206,7 +206,7 @@ fn main() -> Result<()> {
                         .value_name("READS")
                         .num_args(1..)
                         .value_parser(value_parser!(PathBuf))
-                        .help("Long reads (HiFi or ONT, fasta, may be gzipped) from the same individual: do reads run past each assembly end, and what tandem repeat do the overhangs carry?")
+                        .help("Long reads (HiFi or ONT; FASTA or FASTQ, may be compressed) from the same individual: do reads run past each assembly end, and what tandem repeat do the overhangs carry?")
                 )
                 .arg(
                     arg!(--bait [BAIT] "With --reads, length of each end used to anchor reads, in bp")
@@ -246,7 +246,7 @@ fn main() -> Result<()> {
                         .value_name("FASTA")
                         .value_parser(value_parser!(PathBuf))
                         .required(true)
-                        .help("The input reads, as fasta")
+                        .help("The input reads: FASTA or FASTQ; plain, gzip, bgzip or zstd")
                 )
                 .arg(
                     arg!(-s --string <STRING> "The telomeric repeat unit, in any rotation or orientation. Find it with `tidk explore` if unknown.")
@@ -285,7 +285,7 @@ fn main() -> Result<()> {
                         .value_name("FASTA")
                         .value_parser(value_parser!(PathBuf))
                         .required(true)
-                        .help("The input fasta file")
+                        .help("The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd")
                 )
                 .arg(
                     arg!(-s --string <STRING> "The DNA string to query the genome with")

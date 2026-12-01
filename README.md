@@ -35,6 +35,10 @@ To install into `$PATH` as `tidk`.
 
 Below is some usage guidance. From 0.2.3 onwards there have been breaking changes to the CLI interface. They will be pointed out below, and in the release changelog.
 
+### Input
+
+Every subcommand reads FASTA, FASTQ or GenBank/EMBL, plain or compressed with gzip, bgzip or zstd. The format and compression are detected from the content, not the file name. Input is read with [mmft](https://crates.io/crates/mmft), which decodes gzip on several threads. `ends`, `explore` and `caps` need only part of each sequence, so they read plain FASTA and bgzip through the `.fai` (and `.gzi`) next to the file if there is one (`samtools faidx` or `mmft faidx` makes them), or else through an index built in memory. Spaces, tabs and other characters that aren't printable ASCII in sequence lines are skipped, as samtools skips them.
+
 ### Build
 
 Before using `tidk find`, you will need to fetch the data using `tidk build`. You can do this from version 0.2.6 onwards.
@@ -57,7 +61,7 @@ Explores lengths --minimum to --maximum (5 to 12 by default), or a single --leng
 Usage: tidk explore [OPTIONS] <FASTA>
 
 Arguments:
-  <FASTA>  The input fasta file
+  <FASTA>  The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd
 
 Options:
   -l, --length [<LENGTH>]        Length of substring, instead of a range from --minimum to --maximum
@@ -92,13 +96,15 @@ Only `present` ends count towards T2T. Three files are written:
 For example:
 `tidk ends --min-sequence-length 1000000 -o ilManJurt1 ilManJurt1.1.fa.gz` calls telomeres on the chromosomes of the meadow brown (*Maniola jurtina*) assembly, skipping unplaced scaffolds.
 
+Only the ends of each sequence are read from plain FASTA and bgzip files (see [Input](#input)).
+
 ```
 Call telomeres at both ends of each sequence, for telomere-to-telomere (T2T) assessment of an assembly.
 
 Usage: tidk ends [OPTIONS] --output <OUTPUT> <FASTA>
 
 Arguments:
-  <FASTA>  The input fasta file
+  <FASTA>  The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd
 
 Options:
   -s, --string [<STRING>]
@@ -151,7 +157,7 @@ Measure telomere lengths from long reads (PacBio HiFi or ONT), using telomeres a
 Usage: tidk length [OPTIONS] --string <STRING> --output <OUTPUT> <FASTA>
 
 Arguments:
-  <FASTA>  The input reads, as fasta
+  <FASTA>  The input reads: FASTA or FASTQ; plain, gzip, bgzip or zstd
 
 Options:
   -s, --string <STRING>            The telomeric repeat unit, in any rotation or orientation. Find it with `tidk explore` if unknown.
@@ -196,7 +202,7 @@ Characterise what is at chromosome ends, with or without a canonical telomere: t
 Usage: tidk caps [OPTIONS] --output <OUTPUT> <FASTA>
 
 Arguments:
-  <FASTA>  The input fasta file
+  <FASTA>  The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd
 
 Options:
   -s, --string [<STRING>]
@@ -210,7 +216,7 @@ Options:
       --exclude [<REGEX>]
           Skip sequences whose ID matches this regular expression (e.g. 'unloc')
       --reads <READS>...
-          Long reads (HiFi or ONT, fasta, may be gzipped) from the same individual: do reads run past each assembly end, and what tandem repeat do the overhangs carry?
+          Long reads (HiFi or ONT; FASTA or FASTQ, may be compressed) from the same individual: do reads run past each assembly end, and what tandem repeat do the overhangs carry?
       --bait [<BAIT>]
           With --reads, length of each end used to anchor reads, in bp [default: 30000]
   -t, --threads [<THREADS>]
@@ -239,7 +245,7 @@ Supply the name of a clade your organsim belongs to, and this submodule will fin
 Usage: tidk find [OPTIONS] [FASTA]
 
 Arguments:
-  [FASTA]  The input fasta file
+  [FASTA]  The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd
 
 Options:
   -w, --window [<WINDOW>]  Window size to calculate telomeric repeat counts in [default: 10000]
@@ -263,7 +269,7 @@ Search the input genome with a specific telomeric repeat search string.
 Usage: tidk search [OPTIONS] --string <STRING> --output <OUTPUT> --dir <DIR> <FASTA>
 
 Arguments:
-  <FASTA>  The input fasta file
+  <FASTA>  The input sequences: FASTA, FASTQ or GenBank/EMBL; plain, gzip, bgzip or zstd
 
 Options:
   -s, --string <STRING>          The DNA string to query the genome with
