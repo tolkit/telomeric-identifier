@@ -12,3 +12,5 @@
 /genomes
 /local
 /paper
+/dev/golden/corpus
+__pycache__/

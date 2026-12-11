@@ -1,0 +1,248 @@
+# name | arguments to tidk ($C = corpus dir). Each case runs in its own empty directory.
+# quick cases (q) run on every check; slow cases (s) are benchmarks and run at checkpoints.
+q|h1|--help
+q|h2|caps --help
+q|h3|--version
+q|e1|explore $C/small.fa -m 5 -x 12
+q|e2|explore $C/small.fa.gz --exact -m 5 -x 12
+q|e3|explore $C/small_oneline.fa -l 6 -t 10 --distance 0.05
+q|e4|explore $C/edge.fa -m 2 -x 15 -t 1 --distance 0.5
+q|e5|explore $C/edge_crlf.fa -m 4 -x 8 -t 5 --distance 0.5
+q|e6|explore $C/abr_telreads.fa.gz --distance 0.5 -t 5 -m 4 -x 8
+q|e8|explore $C/edge.fa --distance 0.6 -l 5
+q|e9|explore $C/empty.fa -l 6
+q|e10|explore $C/noheader.fa -l 4 -t 0 --distance 0.5
+q|e11|explore $C/nonascii.fa -l 5 -t 0 --distance 0.5
+q|e12|explore $C/edge.fa -l 5 -t 3 --log
+q|e14|explore $C/edge.fa -m 3 -x 9 -t 2 --distance 0.5 --exact
+q|e15|explore $C/edge.fa.gz -l 12 -t 0 --distance 0.3 -v
+q|e16|explore $C/multi.fa.gz -m 5 -x 7 -t 20
+s|e7|explore $C/abr.fa.gz -m 5 -x 12
+s|e13|explore $C/aci.fa.gz -m 5 -x 12
+q|s1|search $C/small.fa -s TTAGG -o s -d out
+q|s3|search $C/edge.fa -s ttagg -w 777 -o s -d out
+q|s4|search $C/edge_crlf.fa -s AAACCCT -w 1 -o s -d out
+q|s5|search $C/edge.fa -s ACGTTGCAAGTCACGTTGCAAGTCACGTTGCAAGTCACGTTGCAAGTCACGTTGCAAGTCACGTTGCAAGTC -w 5000 -o s -d out
+q|s6|search $C/edge.fa -s TTAGGN -o s -d out --log
+q|s7|search $C/nonascii.fa -s TTAGG -o s -d out
+q|s9|search $C/edge.fa -s TTAGG -w 0 -o s -d out
+q|s10|search $C/multi.fa.gz -s CCCTAAA -w 333 -o s -d out -e bedgraph
+q|s11|search $C/edge.fa -s AA -w 100 -o s -d out
+s|s2|search $C/abr.fa.gz -s TTAGG -o s -d out -e bedgraph
+s|s8|search $C/abr.fa.gz -s TTAGG -o s -d out
+q|f1|find $C/small.fa -c Lepidoptera -o f -d out
+q|f2|find $C/edge.fa -c Hymenoptera -o f -d out --log
+q|f3|find -p
+q|f5|find $C/edge.fa -c Coleoptera --min-species 3 -o f -d out -w 2000
+q|f6|find $C/edge.fa -c Lepidoptera --min-species 1000 -o f -d out
+s|f4|find $C/abr.fa.gz -c Lepidoptera -o f -d out
+q|n3|ends $C/edge.fa -o a -w 5000 --min-length 100
+q|n4|ends $C/edge.fa -s CCCTAAA -o a --min-sequence-length 10000
+q|n6|ends $C/edge_crlf.fa -o a -s TTAGG
+q|n7|ends $C/edge.fa --min-length 20000 -o a
+q|n8|ends $C/abr_telreads.fa.gz -s TTAGG -o a
+q|n9|ends $C/edge.fa -s TTAGG --exact --max-offset 0 -o a -d sub/dir
+q|n10|ends $C/small.fa -o a
+q|n11|ends $C/edge.fa -s AATT -o a
+s|n1|ends $C/abr.fa.gz -o a
+s|n2|ends $C/abr.fa.gz -s TTAGG --exact -w 50000 --max-offset 5000 -o a
+s|n5|ends $C/aci.fa.gz -o a
+q|l1|length $C/abr_telreads.fa.gz -s TTAGG -o l
+q|l3|length $C/abr_telreads.fa.gz -s ttagg --min-length 50 --max-offset 1000 -o l
+q|l4|length $C/edge.fa -s TTAGG -o l
+q|l5|length $C/edge.fa -s CCCTAAA --exact -o l -d out
+s|l2|length $C/abr_rawreads.fa.gz -s AACCT --exact -o l
+q|c5|caps $C/edge.fa -t 4 -o c --min-sequence-length 10000 -w 5000 --interior 2
+q|c7|caps $C/edge.fa -t 2 -o c --min-sequence-length 0 --reads $C/edge.fa
+q|c8|caps $C/small.fa -s TTAGG -t 3 -o c --reads $C/abr_telreads.fa.gz
+s|c1|caps $C/abr.fa.gz -s TTAGG -t 8 -o c
+s|c2|caps $C/abr.fa.gz -t 8 -o c --reads $C/abr_telreads.fa.gz $C/abr_rawreads.fa.gz
+s|c3|caps $C/aci.fa.gz -t 8 -o c --include ^SUPER_ --exclude unloc --reads $C/aci_reads.fa.gz
+s|c4|caps $C/aci.fa.gz -t 8 -o c -w 100000 --include ^SUPER_ --exclude unloc
+s|c6|caps $C/aci.fa.gz -t 1 -o c --include ^SUPER_ --max-period 3000 --bait 10000 --reads $C/aci_reads.fa.gz
+q|p1|plot -t $C/search_small.tsv -o p
+q|p2|plot -t $C/search_abr.tsv --height 150 -w 800 --fontsize 10 --strokewidth 1 -o p
+q|p3|plot -t $C/find_edge.tsv -o p
+q|e17|explore $C/small.fa
+# parser and gzip edge cases
+q|x1s|search $C/weird.fa -s TTAGG -w 1000 -o s -d out
+q|x1n|ends $C/weird.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x1e|explore $C/weird.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x1l|length $C/weird.fa -s TTAGG --min-length 50 -o l
+q|x1c|caps $C/weird.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x1f|find $C/weird.fa -c Lepidoptera -w 500 -o f -d out
+q|x1d|ends $C/weird.fa -o a -w 3000
+q|x2s|search $C/weird.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x2n|ends $C/weird.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x2e|explore $C/weird.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x2l|length $C/weird.fa.gz -s TTAGG --min-length 50 -o l
+q|x2c|caps $C/weird.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x2f|find $C/weird.fa.gz -c Lepidoptera -w 500 -o f -d out
+q|x2d|ends $C/weird.fa.gz -o a -w 3000
+q|x3s|search $C/stop.fa -s TTAGG -w 1000 -o s -d out
+q|x3n|ends $C/stop.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x3e|explore $C/stop.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x3l|length $C/stop.fa -s TTAGG --min-length 50 -o l
+q|x3c|caps $C/stop.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x3f|find $C/stop.fa -c Lepidoptera -w 500 -o f -d out
+q|x3d|ends $C/stop.fa -o a -w 3000
+q|x4s|search $C/blankstart.fa -s TTAGG -w 1000 -o s -d out
+q|x4n|ends $C/blankstart.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x4e|explore $C/blankstart.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x4l|length $C/blankstart.fa -s TTAGG --min-length 50 -o l
+q|x4c|caps $C/blankstart.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x4f|find $C/blankstart.fa -c Lepidoptera -w 500 -o f -d out
+q|x4d|ends $C/blankstart.fa -o a -w 3000
+q|x5s|search $C/header_eof.fa -s TTAGG -w 1000 -o s -d out
+q|x5n|ends $C/header_eof.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x5e|explore $C/header_eof.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x5l|length $C/header_eof.fa -s TTAGG --min-length 50 -o l
+q|x5c|caps $C/header_eof.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x5f|find $C/header_eof.fa -c Lepidoptera -w 500 -o f -d out
+q|x5d|ends $C/header_eof.fa -o a -w 3000
+q|x6s|search $C/unicode_seq.fa -s TTAGG -w 1000 -o s -d out
+q|x6n|ends $C/unicode_seq.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x6e|explore $C/unicode_seq.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x6l|length $C/unicode_seq.fa -s TTAGG --min-length 50 -o l
+q|x6c|caps $C/unicode_seq.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x6f|find $C/unicode_seq.fa -c Lepidoptera -w 500 -o f -d out
+q|x6d|ends $C/unicode_seq.fa -o a -w 3000
+q|x7s|search $C/trunc.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x7n|ends $C/trunc.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x7e|explore $C/trunc.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x7l|length $C/trunc.fa.gz -s TTAGG --min-length 50 -o l
+q|x7c|caps $C/trunc.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x7f|find $C/trunc.fa.gz -c Lepidoptera -w 500 -o f -d out
+q|x7d|ends $C/trunc.fa.gz -o a -w 3000
+q|x8s|search $C/corrupt.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x8n|ends $C/corrupt.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x8e|explore $C/corrupt.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x8l|length $C/corrupt.fa.gz -s TTAGG --min-length 50 -o l
+q|x8c|caps $C/corrupt.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x8f|find $C/corrupt.fa.gz -c Lepidoptera -w 500 -o f -d out
+q|x8d|ends $C/corrupt.fa.gz -o a -w 3000
+q|x9s|search $C/empty.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x9n|ends $C/empty.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x9e|explore $C/empty.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x9l|length $C/empty.fa.gz -s TTAGG --min-length 50 -o l
+q|x9c|caps $C/empty.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x9f|find $C/empty.fa.gz -c Lepidoptera -w 500 -o f -d out
+q|x9d|ends $C/empty.fa.gz -o a -w 3000
+q|x10s|search $C/notgz.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x10n|ends $C/notgz.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x10e|explore $C/notgz.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x10l|length $C/notgz.fa.gz -s TTAGG --min-length 50 -o l
+q|x10c|caps $C/notgz.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x10f|find $C/notgz.fa.gz -c Lepidoptera -w 500 -o f -d out
+q|x10d|ends $C/notgz.fa.gz -o a -w 3000
+q|x11s|search $C/gz_noext.fa -s TTAGG -w 1000 -o s -d out
+q|x11n|ends $C/gz_noext.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x11e|explore $C/gz_noext.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x11l|length $C/gz_noext.fa -s TTAGG --min-length 50 -o l
+q|x11c|caps $C/gz_noext.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x11f|find $C/gz_noext.fa -c Lepidoptera -w 500 -o f -d out
+q|x11d|ends $C/gz_noext.fa -o a -w 3000
+q|x12s|search $C/nonascii.fa -s TTAGG -w 1000 -o s -d out
+q|x12n|ends $C/nonascii.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x12e|explore $C/nonascii.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x12l|length $C/nonascii.fa -s TTAGG --min-length 50 -o l
+q|x12c|caps $C/nonascii.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x12f|find $C/nonascii.fa -c Lepidoptera -w 500 -o f -d out
+q|x12d|ends $C/nonascii.fa -o a -w 3000
+q|x13s|search $C/empty.fa -s TTAGG -w 1000 -o s -d out
+q|x13n|ends $C/empty.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x13e|explore $C/empty.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x13l|length $C/empty.fa -s TTAGG --min-length 50 -o l
+q|x13c|caps $C/empty.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x13f|find $C/empty.fa -c Lepidoptera -w 500 -o f -d out
+q|x13d|ends $C/empty.fa -o a -w 3000
+q|x14s|search $C/noheader.fa -s TTAGG -w 1000 -o s -d out
+q|x14n|ends $C/noheader.fa -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x14e|explore $C/noheader.fa -m 4 -x 6 -t 1 --distance 0.5
+q|x14l|length $C/noheader.fa -s TTAGG --min-length 50 -o l
+q|x14c|caps $C/noheader.fa -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x14f|find $C/noheader.fa -c Lepidoptera -w 500 -o f -d out
+q|x14d|ends $C/noheader.fa -o a -w 3000
+q|x21s|search $C/corrupt2.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x21n|ends $C/corrupt2.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x21e|explore $C/corrupt2.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x21l|length $C/corrupt2.fa.gz -s TTAGG --min-length 50 -o l
+q|x21c|caps $C/corrupt2.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x22s|search $C/zero.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x22n|ends $C/zero.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x22e|explore $C/zero.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x22l|length $C/zero.fa.gz -s TTAGG --min-length 50 -o l
+q|x22c|caps $C/zero.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|x23s|search $C/corrupt3.fa.gz -s TTAGG -w 1000 -o s -d out
+q|x23n|ends $C/corrupt3.fa.gz -s TTAGG -w 2000 --min-length 50 --max-offset 100 -o a
+q|x23e|explore $C/corrupt3.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|x23l|length $C/corrupt3.fa.gz -s TTAGG --min-length 50 -o l
+q|x23c|caps $C/corrupt3.fa.gz -w 500 --min-sequence-length 0 -t 2 -s TTAGG -o c
+q|e18|explore $C/edge.fa -m 3 -x 6 -t 1 --distance 0.5 -v
+q|e19|explore $C/edge.fa -m 4 -x 7 --exact -v --distance 0.2
+q|e20|explore $C/weird.fa -m 2 -x 5 -t 0 -v --distance 0.5
+q|e21|explore $C/edge.fa -m 6 -x 4 -t 1
+q|e22|explore $C/missing.fa -m 5 -x 6
+q|e23|explore $C/trunc.fa.gz -m 5 -x 7 -v
+q|s12|search $C/edge.fa -s "" -w 5000 -o s -d out
+q|s13|search $C/unicode_seq.fa -s TTAGG -w 1001 -o s -d out
+q|s14|search $C/unicode_seq.fa -s é -w 7 -o s -d out
+q|s15|search $C/weird.fa -s TTAGG -w 13 -o s -d out -e bedgraph
+q|s16|search $C/small.fa -s TTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGGTTAGG -w 50000 -o s -d out
+q|s17|search $C/missing.fa -s TTAGG -o s -d out
+q|f7|find $C/unicode_seq.fa -c Hymenoptera -w 999 -o f -d out
+q|f8|find $C/edge.fa -c Lepidoptera -w 0 -o f -d out
+q|f9|find $C/weird.fa -c Agaricales -w 17 -o f -d out
+q|bedgebgzs|search $C/edge.bgz.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bedgebgze|explore $C/edge.bgz.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bedgebgzn|ends $C/edge.bgz.fa.gz -o a
+q|bedgebgzl|length $C/edge.bgz.fa.gz -s TTAGG --min-length 50 -o l
+q|bsmallbgzs|search $C/small.bgz.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bsmallbgze|explore $C/small.bgz.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bsmallbgzn|ends $C/small.bgz.fa.gz -o a
+q|bsmallbgzl|length $C/small.bgz.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgzcorrupts|search $C/bgz_corrupt.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgzcorrupte|explore $C/bgz_corrupt.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgzcorruptn|ends $C/bgz_corrupt.fa.gz -o a
+q|bbgzcorruptl|length $C/bgz_corrupt.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgznotbcs|search $C/bgz_notbc.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgznotbce|explore $C/bgz_notbc.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgznotbcn|ends $C/bgz_notbc.fa.gz -o a
+q|bbgznotbcl|length $C/bgz_notbc.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgzbitflips|search $C/bgz_bitflip.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgzbitflipe|explore $C/bgz_bitflip.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgzbitflipn|ends $C/bgz_bitflip.fa.gz -o a
+q|bbgzbitflipl|length $C/bgz_bitflip.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgztruncs|search $C/bgz_trunc.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgztrunce|explore $C/bgz_trunc.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgztruncn|ends $C/bgz_trunc.fa.gz -o a
+q|bbgztruncl|length $C/bgz_trunc.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgztruncatblocks|search $C/bgz_trunc_at_block.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgztruncatblocke|explore $C/bgz_trunc_at_block.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgztruncatblockn|ends $C/bgz_trunc_at_block.fa.gz -o a
+q|bbgztruncatblockl|length $C/bgz_trunc_at_block.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgzthengzs|search $C/bgz_then_gz.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgzthengze|explore $C/bgz_then_gz.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgzthengzn|ends $C/bgz_then_gz.fa.gz -o a
+q|bbgzthengzl|length $C/bgz_then_gz.fa.gz -s TTAGG --min-length 50 -o l
+q|bgzthenbgzs|search $C/gz_then_bgz.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bgzthenbgze|explore $C/gz_then_bgz.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bgzthenbgzn|ends $C/gz_then_bgz.fa.gz -o a
+q|bgzthenbgzl|length $C/gz_then_bgz.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgzgarbages|search $C/bgz_garbage.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgzgarbagee|explore $C/bgz_garbage.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgzgarbagen|ends $C/bgz_garbage.fa.gz -o a
+q|bbgzgarbagel|length $C/bgz_garbage.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgzeofonlys|search $C/bgz_eofonly.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgzeofonlye|explore $C/bgz_eofonly.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgzeofonlyn|ends $C/bgz_eofonly.fa.gz -o a
+q|bbgzeofonlyl|length $C/bgz_eofonly.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgznoeofs|search $C/bgz_noeof.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgznoeofe|explore $C/bgz_noeof.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgznoeofn|ends $C/bgz_noeof.fa.gz -o a
+q|bbgznoeofl|length $C/bgz_noeof.fa.gz -s TTAGG --min-length 50 -o l
+q|bbgzheaderonlys|search $C/bgz_header_only.fa.gz -s TTAGG -w 1000 -o s -d out
+q|bbgzheaderonlye|explore $C/bgz_header_only.fa.gz -m 4 -x 6 -t 1 --distance 0.5
+q|bbgzheaderonlyn|ends $C/bgz_header_only.fa.gz -o a
+q|bbgzheaderonlyl|length $C/bgz_header_only.fa.gz -s TTAGG --min-length 50 -o l
+q|bcaps|caps $C/small.bgz.fa.gz -s TTAGG -t 3 -o c --reads $C/bgz_then_gz.fa.gz
