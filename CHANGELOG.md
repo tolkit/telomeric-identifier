@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The Linux release binary needed OpenSSL 3 (`libssl.so.3`) and glibc 2.34, so it didn't run on
+  older systems such as Ubuntu 20.04 (#36). OpenSSL was only used by `tidk build`, to download the
+  clade database; it now uses rustls, with certificates from the system and Mozilla's bundled roots,
+  so no build needs OpenSSL. A static Linux binary (`x86_64-unknown-linux-musl`, using mimalloc)
+  is released as well, and runs whatever the glibc.
+- `tidk build` gives an error, rather than a panic, when it can't set up HTTPS (e.g. `SSL_CERT_FILE`
+  names a missing file).
+
+### Changed
+
+- Building tidk no longer needs OpenSSL or CMake (an unused `cmake` dependency is removed), so the
+  bioconda recipe can drop `openssl` and `cmake`.
+
 ## 0.5.0 (Maianthemum)
 
 tidk reads its input with [mmft](https://crates.io/crates/mmft) in every subcommand. For the same

@@ -5,6 +5,10 @@ use tidk::{
     build, caps, clades::get_clades, ends, explore, finder, length, plot, search, SubCommand,
 };
 
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() -> Result<()> {
     // command line options
     let matches = Command::new("tidk")

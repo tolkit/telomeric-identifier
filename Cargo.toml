@@ -28,10 +28,10 @@ chrono = "0.4.38"
 # for errors
 anyhow = "1.0.89"
 bio = "2.0.3"
-# for linux compilation
-cmake = "=0.1.45"
-# downloading and building the database
-reqwest = {version = "0.12.7", features = ["blocking", "json"]}
+# downloading and building the database. TLS through rustls rather than the system's OpenSSL, so
+# the binaries run whatever OpenSSL a system has (or none); certificates from the system's store
+# and Mozilla's bundled roots
+reqwest = { version = "0.12.7", default-features = false, features = ["blocking", "json", "charset", "http2", "macos-system-configuration", "rustls-tls-webpki-roots", "rustls-tls-native-roots"] }
 dirs = "5.0.1"
 base64 = "0.22.1"
 # sequence name filters in caps
@@ -45,6 +45,10 @@ mmft = { version = "0.6.2", default-features = false }
 [dev-dependencies]
 # gzip test inputs
 flate2 = "1.1.5"
+
+# musl's allocator is slow with many threads; the static Linux build uses mimalloc
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc = { version = "0.1", default-features = false }
 
 [profile.release]
 lto = "fat"
@@ -63,7 +67,9 @@ ci = "github"
 # The installers to generate for each app
 installers = []
 # Target platforms to build apps for (Rust target-triple syntax)
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+# x86_64-unknown-linux-musl: a static binary for Linux systems whose glibc is older than the
+# runner's (2.35 on ubuntu-22.04)
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "x86_64-pc-windows-msvc"]
 
 # macos-14 runners were retired on 2 November 2026
 [workspace.metadata.dist.github-custom-runners]

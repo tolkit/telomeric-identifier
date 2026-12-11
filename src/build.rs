@@ -53,7 +53,9 @@ pub fn fetch_and_save_data() -> Result<()> {
         "https://api.github.com/repos/tolkit/telomeric-identifier/contents/clades/curated.csv";
 
     // Fetch the data
-    let client = reqwest::blocking::Client::new();
+    let client = reqwest::blocking::Client::builder()
+        .build()
+        .context("Could not set up the HTTPS client")?;
     let mut headers = reqwest::header::HeaderMap::new();
 
     headers.insert("authorization", "<authorization>".parse().unwrap());

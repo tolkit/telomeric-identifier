@@ -17,19 +17,20 @@
 
 ## Install
 
-The easiest way to install is through conda:
+The easiest way to install is through conda, with conda-forge as well as bioconda (without it,
+conda can quietly install an old version, such as 0.2.41):
 
 ```bash
-conda install -c bioconda tidk
+conda install -c conda-forge -c bioconda tidk
 ```
 
-Otherwise please see the releases page here. It supports all major platforms.
+Otherwise download a binary from the [releases page](https://github.com/tolkit/telomeric-identifier/releases)
+(macOS, Linux, Windows). On Linux, the `x86_64-unknown-linux-musl` build is a static binary that
+runs on any distribution; the `x86_64-unknown-linux-gnu` build needs glibc 2.34 or later (e.g. Ubuntu
+22.04 or RHEL 9).
 
-If you really want to, you can complile yourself. <a href="https://www.rust-lang.org/tools/install">Download rust</a>, clone this repo, `cd` into it, and then run:
-
-`cargo install --path=.`
-
-To install into `$PATH` as `tidk`.
+Or build it with <a href="https://www.rust-lang.org/tools/install">Rust</a>: `cargo install tidk`,
+or from a clone of this repo, `cargo install --path=.`. Either puts `tidk` in `~/.cargo/bin`.
 
 ## Usage
 
