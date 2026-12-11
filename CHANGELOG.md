@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (Henriettella)
+
+Output is the same as 0.5.0 (all 245 golden cases). The Linux binaries now run on older systems.
 
 ### Fixed
 
