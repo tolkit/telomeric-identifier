@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- mmft 0.9.0 (was 0.6.2), which brings mm-io 0.2.1 and newer gzip decoders (flate2 1.1.11,
+  zlib-rs 0.6.10). Output is the same as 0.5.1's in all 245 golden cases. Building from source
+  needs Rust 1.88 or later, as mmft does from 0.8.
+
 ## 0.5.1 (Henriettella)
 
 Output is the same as 0.5.0 (all 245 golden cases). The Linux binaries now run on older systems.

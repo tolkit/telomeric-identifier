@@ -281,7 +281,7 @@ fn read_end_windows(
         let mut length = 0;
         let more = reader.next_streaming(&mut head, |chunk| {
             bases.clear();
-            mmft::seq::strip_newlines(chunk, &mut bases);
+            mmft::seq::strip_non_bases(chunk, &mut bases);
             length += bases.len();
             if start.len() < window {
                 let take = (window - start.len()).min(bases.len());

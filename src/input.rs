@@ -205,7 +205,7 @@ where
     loop {
         bases.clear();
         let more = reader.next_streaming(&mut head, |chunk| {
-            mmft::seq::strip_newlines(chunk, &mut bases);
+            mmft::seq::strip_non_bases(chunk, &mut bases);
             Ok(())
         })?;
         if !more {
@@ -262,7 +262,7 @@ where
         bases.clear();
         let mut offset = 0;
         let more = reader.stream_seq(format, |chunk| {
-            mmft::seq::strip_newlines(chunk, &mut bases);
+            mmft::seq::strip_non_bases(chunk, &mut bases);
             if bases.len() >= batch {
                 let whole = bases.len() / window * window;
                 each(&id, offset, &bases[..whole], false)?;
