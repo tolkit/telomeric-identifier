@@ -41,6 +41,8 @@ memchr = "2.7"
 # sequence input: FASTA/FASTQ/GenBank, plain, gzip (decoded on several
 # threads), bgzip or zstd, and indexed region reads (.fai/.gzi)
 mmft = { version = "0.9.0", default-features = false }
+# tandem arrays for `tidk caps` (sequences in memory: no file reading, so only rayon)
+mmsat = { version = "0.4.0", default-features = false }
 
 [dev-dependencies]
 # gzip test inputs

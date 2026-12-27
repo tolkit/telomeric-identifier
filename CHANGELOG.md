@@ -4,6 +4,27 @@
 
 ### Changed
 
+- `tidk caps` finds tandem arrays with [mmsat](https://crates.io/crates/mmsat) 0.4 in place of its
+  own finder, so `caps` output changes. mmsat's satellite, short-period (1-50 bp) and
+  diverged-copy detectors run on each window and read overhang. caps keeps its own families
+  (shared k-mers, telomere variants in the telomere family), its class rule and `--max-period`
+  limit (above 2 kb an array needs three copies, so the longest period is a third of the window).
+  Three rules are new:
+  - arrays of the diverged-copy detector must repeat at their period more than chance gives.
+    On random sequence of 80-90% AT, mmsat 0.4 called arrays across whole 20 kb windows, and this
+    rule removes all of them.
+  - where arrays of different detectors overlap by more than half, the longest is kept.
+  - an array that may run on past the edge of the window (less than a period from it) needs 1.9
+    copies in the window rather than three. A 5.7 kb unit in 5-6 copies at fly chromosome ends
+    shows 2-2.5 copies in a 20 kb window.
+
+  On the 599 assemblies of the comparative telomere set (no reads), 552 keep their class. Most
+  of the changes are new `terminal_satellite` calls (24, against 3 lost), many of them flies.
+  There, the old finder's long-period arrays (1-5 kb) were short satellites seen at long lags,
+  or ran past the true array ends. Their windows were top at fewer ends, or hid the real unit.
+  The median end-window tandem cover falls from 0.66 to 0.59, as array ends are now where the
+  copies stop.
+
 - mmft 0.9.0 (was 0.6.2), which brings mm-io 0.2.1 and newer gzip decoders (flate2 1.1.11,
   zlib-rs 0.6.10). Output is the same as 0.5.1's in all 245 golden cases. Building from source
   needs Rust 1.88 or later, as mmft does from 0.8.

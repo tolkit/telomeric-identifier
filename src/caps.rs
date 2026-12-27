@@ -192,12 +192,11 @@ pub fn caps(matches: &clap::ArgMatches) -> Result<()> {
     let n_interior = *matches
         .get_one::<usize>("interior")
         .expect("defaulted by clap");
-    // `search_period`: lags examined as candidate periods, as given (or the
-    // default). `max_period`: the longest period that can be found and is
-    // reported, which a window holding three copies limits. Lags between
-    // the two give no arrays but are still examined, as in 0.3.2: an array
-    // of a unit just above the limit can be found at a lag just below it,
-    // and is then flagged.
+    // `search_period`: the periods mmsat searches, as given (or the default).
+    // `max_period`: the longest period that can be found and is reported,
+    // which a window holding three copies limits. Periods between the two
+    // give no arrays but are still searched: an array of a unit just above
+    // the limit can be found at a shorter period, and is then flagged.
     let requested_period = matches.get_one::<usize>("max-period").copied();
     let search_period = requested_period.unwrap_or(DEFAULT_MAX_PERIOD);
     let max_period = tandem::longest_period(search_period, window);

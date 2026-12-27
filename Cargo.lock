@@ -1053,6 +1053,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mmsat"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "963dd6cad4d57a1cfa51b448169765eb1396b685b517a5cca07ad754e598bcee"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
 name = "multimap"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2014,6 +2023,7 @@ dependencies = [
  "memchr",
  "mimalloc",
  "mmft",
+ "mmsat",
  "rayon",
  "regex",
  "reqwest",
