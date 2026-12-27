@@ -18,12 +18,23 @@
     copies in the window rather than three. A 5.7 kb unit in 5-6 copies at fly chromosome ends
     shows 2-2.5 copies in a 20 kb window.
 
-  On the 599 assemblies of the comparative telomere set (no reads), 552 keep their class. Most
-  of the changes are new `terminal_satellite` calls (24, against 3 lost), many of them flies.
-  There, the old finder's long-period arrays (1-5 kb) were short satellites seen at long lags,
-  or ran past the true array ends. Their windows were top at fewer ends, or hid the real unit.
-  The median end-window tandem cover falls from 0.66 to 0.59, as array ends are now where the
-  copies stop.
+- `tidk caps` counts every family holding the telomeric repeat as the telomere (family 0) when
+  it chooses each window's top family, for the class and end pairing, and in
+  `caps.families.tsv`'s `ends_top`. This covers telomeres interrupted by insertions or carried in
+  longer units, which otherwise fall into several families, none top at half the ends.
+
+  On the 599 assemblies of the comparative telomere set (no reads), 546 keep their class.
+  - `telomeric` calls go from 46 to 60; 45 of the 46 stay, and most of the new ones are
+    controls (species with telomerase).
+  - New `terminal_satellite` calls number 24, against 4 lost, many of them flies. There, the old
+    finder's long-period arrays (1-5 kb) were short satellites seen at long lags, or ran past the
+    true array ends. So their windows were top at fewer ends, or hid the real unit.
+  - The median end-window tandem cover falls from 0.66 to 0.59, as array ends are now where the
+    copies stop.
+
+  In species without a telomere, caps discovers a unit at the ends, and "telomeric" then means
+  families holding that unit. Two flies cross the class threshold this way, at exactly half the
+  ends.
 
 - mmft 0.9.0 (was 0.6.2), which brings mm-io 0.2.1 and newer gzip decoders (flate2 1.1.11,
   zlib-rs 0.6.10). Output is the same as 0.5.1's in all 245 golden cases. Building from source

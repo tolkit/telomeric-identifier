@@ -1177,6 +1177,18 @@ fn reads_forward(a: &Array, family: &Family) -> bool {
     fwd >= rev
 }
 
+/// The family an array counts towards when choosing a window's top family:
+/// every telomeric family counts as the telomere (family 0). Telomeric
+/// repeats interrupted by insertions, or carried in longer units, otherwise
+/// fall into several families, none of them top at half the ends.
+fn top_group(f: usize, families: &[Family]) -> usize {
+    if families[f].telomeric {
+        0
+    } else {
+        f
+    }
+}
+
 fn window_result(
     arrays: Vec<Array>,
     fams: Vec<usize>,
@@ -1185,24 +1197,29 @@ fn window_result(
 ) -> WindowResult {
     let mut bp: HashMap<usize, usize> = HashMap::new();
     for (a, &f) in arrays.iter().zip(&fams) {
-        *bp.entry(f).or_default() += a.len();
+        *bp.entry(top_group(f, families)).or_default() += a.len();
     }
     let top = bp
         .iter()
         .max_by_key(|(f, b)| (**b, std::cmp::Reverse(**f)))
         .map(|(&f, &b)| {
-            // the family's longest array in the window gives period and orientation
+            // the group's longest array in the window gives the orientation,
+            // and the period too, except that the telomere's is the unit's
             let longest = arrays
                 .iter()
                 .zip(&fams)
-                .filter(|(_, &g)| g == f)
+                .filter(|(_, &g)| top_group(g, families) == f)
                 .map(|(a, _)| a)
                 .max_by_key(|a| a.len())
                 .unwrap();
             TopFamily {
                 family: f,
                 cover: (b as f64 / window_len as f64).min(1.0),
-                period: longest.period,
+                period: if f == 0 && families[0].telomeric {
+                    families[0].period
+                } else {
+                    longest.period
+                },
                 forward: reads_forward(longest, &families[f]),
             }
         });
@@ -1801,6 +1818,32 @@ mod tests {
         assert_eq!(discover_unit(&w).unwrap(), None);
         let w = windows(6, |_| b"CCTAA".repeat(500));
         assert!(discover_unit(&w).unwrap().is_some());
+    }
+
+    #[test]
+    fn test_telomere_in_longer_units_counts_as_the_telomere() {
+        // interrupted telomeres: 200 bp of telomere and a different 1-1.5 kb
+        // insertion per unit, so three telomeric families, each top at a
+        // third of the ends; together they cap every end
+        let units: Vec<Vec<u8>> = (0..3)
+            .map(|k| {
+                let mut u = b"CCTAA".repeat(40);
+                u.extend(random_seq(1000 + 250 * k, 90 + k as u64));
+                u
+            })
+            .collect();
+        let w = windows(6, |c| units[c % 3].repeat(5));
+        let (r, b, s) = analyse(&w, Some("AACCT"), 2000);
+        let telomeric: HashSet<usize> = r
+            .iter()
+            .flat_map(|x| x.families.iter().copied())
+            .filter(|&f| b.families[f].telomeric)
+            .collect();
+        assert!(telomeric.len() >= 3, "{telomeric:?}");
+        assert_eq!(s["class"], "telomeric");
+        assert_eq!(s["top_family"], 0);
+        assert_eq!(s["top_family_period"], 5);
+        assert_eq!(s["top_family_ends"], 12);
     }
 
     #[test]
