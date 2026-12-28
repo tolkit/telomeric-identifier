@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (Pseudognaphalium)
+
+`tidk caps` finds tandem arrays with mmsat and counts telomere variants together, so its output
+changes. Other subcommands give the same output as 0.5.1: 234 of the 245 golden cases are
+unchanged, and the 11 that differ are all `caps` cases.
 
 ### Changed
 
@@ -39,6 +43,12 @@
 - mmft 0.9.0 (was 0.6.2), which brings mm-io 0.2.1 and newer gzip decoders (flate2 1.1.11,
   zlib-rs 0.6.10). Output is the same as 0.5.1's in all 245 golden cases. Building from source
   needs Rust 1.88 or later, as mmft does from 0.8.
+
+### Fixed
+
+- Dependencies with security advisories are updated (in Cargo.lock only): rustls 0.23.49,
+  rustls-webpki 0.103.17, ring 0.17.14, idna 1.1.0, bytes 1.12.2 and tokio 1.55.1, used only by
+  `tidk build` to download the clade database, and rand 0.8.8 (through rust-bio).
 
 ## 0.5.1 (Henriettella)
 
